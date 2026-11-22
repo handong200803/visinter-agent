@@ -22,9 +22,13 @@ async function dsJson(method, pathname, body, timeoutMs = 60000) {
   if (!KEY()) fail('PROVIDER_MISSING', '后端未配置 DASHSCOPE_API_KEY');
   let r;
   try {
+    // 关键：X-DashScope-Async 只能用于「提交任务」(POST)；GET 查询是同步接口，
+    // 带上该头会被上游拒绝：403 "current user api does not support asynchronous calls"
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + KEY() };
+    if (method === 'POST') headers['X-DashScope-Async'] = 'enable';
     r = await fetch(BASE() + pathname, {
       method,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + KEY(), 'X-DashScope-Async': 'enable' },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
