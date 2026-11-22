@@ -51,7 +51,7 @@ const html = fs.readFileSync(index, 'utf8');
 const checks = [
   ['入口在根 index.html', fs.existsSync(index)],
   ['已写入后端地址', html.includes(apiBase)],
-  ['无内置 Key（sk-*）', !/sk-[A-Za-z0-9]{8,}/.test(html)],
+  ['无内置 Key（sk-*）', !/sk-[A-Za-z0-9_]{20,}/.test(html)],   // {20,} 避开 ta-sk-recovery 这类误报
   ['无本机硬编码', !/127\.0\.0\.1|:8418|:8188/.test(html)],
 ];
 let bad = 0;

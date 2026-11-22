@@ -68,8 +68,8 @@ export const videoWanx = {
       parameters: {
         size: wanxSize(req.resolution || '720p', req.ratio || '16:9'),
         duration: Number(req.duration || 5),
-        prompt_extend: true,
-        watermark: !!req.watermark,
+        // prompt_extend / watermark 仅在上游支持时传：千问平台的 wan2.6-t2v 对这两个字段报
+        // 403 "current user api does not support asynchronous calls"，去掉后用上游默认
       },
     };
     if (i2v) body.input.img_url = String(req.first_frame);

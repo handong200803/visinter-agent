@@ -72,9 +72,16 @@ const FEATURED = {
   external: true,
 };
 
-const CLIPS = [
-  { file: '02-turbo8-640x384-24fps.mp4', title: 'H3 turbo 8 步 · 640×384 · 24fps', meta: '16 分钟 / 结构更稳 / 首帧驱动 i2v', note: '同一张关键帧、同一提示词，只改采样步数——这是保留的一条对照样本。' },
-];
+
+// 平台处理前后对比（2026-11-21 实拍：万相 2.6-t2v 1080p 原片 → 平台 ffmpeg minterpolate 60fps）
+const COMPARE = {
+  raw:  { file: '20-girls-raw-1080p-30fps.mp4',      label: '直接调大模型（原始）', res: '1920×1080', fps: 30, frames: 150, dur: 5.007, mb: 6.86, F: 0.3397 },
+  plat: { file: '21-girls-platform-1080p-60fps.mp4', label: '经平台后处理',        res: '1920×1080', fps: 60, frames: 297, dur: 5.007, mb: 6.36, F: 0.3440 },
+  sec: 67,
+  prompt: '三名身着日式校服的少女在山顶追逐嬉闹，巨型 5G 基站天线，风筝飘荡，浅淡彩虹；手持 DV 晃动运镜、剧烈倾斜构图、极致逆光过曝、动态拖影叠加胶片颗粒；冷调蓝灰、高对比度、电影级画面质感',
+};
+
+const CLIPS = [];   // 本地 H3 小猫样片已按用户要求移除
 
 const KEYFRAMES = [
   { file: 'kf_899452_0.png', score: '0.5912', note: '候选 A' },
@@ -174,14 +181,16 @@ const html = `<!DOCTYPE html>
   <div class="sub">双引擎（MiniMax H3 / Wan2.2）· 五维关键帧选优 · RIFE 60fps · 「评分器与审美不同向」的可复现实证<br>
   提交：2026 Qoder 高校创造力大赛　·　本页为静态演示，交互部分只有 BYOK 云端生成</div>
   <nav class="nav">
-    <a href="#demo">① 示例与对照</a>
-    <a href="#keyframes">② 关键帧选优</a>
-    <a href="#evidence">③ 核心发现</a>
-    <a href="#platform">④ 平台全貌</a>
-    <a href="#cloud">⑤ 在线全功能（云端后端）</a>
-    <a href="#byok">⑥ 用你自己的 Key 出片</a>
-    <a href="#boundary">⑦ 能力边界</a>
-    <a href="#howto">⑧ 本地完整版</a>
+    <a href="#demo">① 主示例</a>
+    <a href="#compare">② 处理前后</a>
+    <a href="#keyframes">③ 关键帧选优</a>
+    <a href="#evidence">④ 核心发现</a>
+    <a href="#platform">⑤ 平台全貌</a>
+    <a href="#cloud">⑥ 在线全功能</a>
+    <a href="#byok">⑦ 用你自己的 Key 出片</a>
+    <a href="#boundary">⑧ 能力边界</a>
+    <a href="#features">⑨ 功能全景</a>
+    <a href="#howto">⑩ 本地完整版</a>
   </nav>
 </header>
 
@@ -211,7 +220,7 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="demo">
-  <h2><span class="n">01</span>成片演示</h2>
+  <h2><span class="n">01</span>主示例</h2>
   <div class="card" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:18px;align-items:flex-start">
     <div style="flex:0 0 auto;width:min(300px,100%)">
       <video src="assets/clips/${esc(FEATURED.file)}" controls preload="metadata" playsinline
@@ -244,8 +253,8 @@ const html = `<!DOCTYPE html>
     </div>
   </div>
 
-  <p class="lead">下面是<b>同一张关键帧、同一个提示词</b>生成的对照样本，在 RTX 5060 Laptop <b>8GB</b> 上本地跑出，参数与耗时如实标注。</p>
-  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,380px));gap:16px">
+  ${CLIPS.length ? `<p class="lead">下面是<b>同一张关键帧、同一个提示词</b>生成的对照样本，在 RTX 5060 Laptop <b>8GB</b> 上本地跑出，参数与耗时如实标注。</p>` : ''}
+  ${CLIPS.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,380px));gap:16px">
     ${CLIPS.map((c) => `<div class="card">
       <h3>${esc(c.title)}</h3>
       <div class="m">${esc(c.meta)}</div>
@@ -263,7 +272,7 @@ const html = `<!DOCTYPE html>
       </div>
       <p>${esc(c.note)}</p>
     </div>`).join('')}
-  </div>
+  </div>` : ''}
   <div class="card" style="margin-top:18px">
     <h3 style="margin:0 0 10px">平台对这两条视频做了什么（全部可复跑）</h3>
     <table style="margin:0">
@@ -300,11 +309,48 @@ const html = `<!DOCTYPE html>
     </p>
   </div>
 
-  <div class="note">为什么这些样片都只有 640×384：8G 显存下 720p 已接近上限（预估 8.0GB），1080p 需约 21.8GB。平台对超限请求返回 <code>422 QUALITY_VRAM_INSUFFICIENT</code>，<b>不自动降档</b>。</div>
+  <div class="note">主示例是竖屏质感基准；下方「② 处理前后」是平台真实处理过的 1080p 素材（原片 30fps → 平台 60fps）。</div>
+</section>
+
+<section id="compare">
+  <h2><span class="n">02</span>平台处理 vs 直接调大模型（同一素材，实测对比）</h2>
+  <p class="lead">同一个模型（万相 2.6-t2v）、同一条提示词、同一次生成。<b>左边是模型直出的原始文件，右边是同一文件经平台后处理后的结果</b>——这条素材刻意选了高运动场景（奔跑 + 手持晃动），就是为了让插帧效果可被肉眼验证。</p>
+  <div class="note" style="margin-top:0;margin-bottom:14px;font-size:12px;color:var(--dim2)"><b>提示词：</b>${esc(COMPARE.prompt)}</div>
+
+  <div class="grid g2" style="margin-bottom:16px">
+    <div class="card">
+      <h3 style="color:var(--dim)">① 直接调大模型</h3>
+      <div class="m">${COMPARE.raw.res} · ${COMPARE.raw.fps}fps · ${COMPARE.raw.frames} 帧 · ${COMPARE.raw.mb}MB</div>
+      <video src="assets/clips/${esc(COMPARE.raw.file)}" controls preload="metadata" playsinline muted loop></video>
+      <div style="margin-top:8px;font:11px/1.6 var(--mono);color:var(--dim2)">平台评分 F = <b style="color:var(--text)">${COMPARE.raw.F}</b></div>
+    </div>
+    <div class="card" style="border-color:var(--acc)">
+      <h3 style="color:var(--acc)">② 经平台处理</h3>
+      <div class="m">${COMPARE.plat.res} · <b>${COMPARE.plat.fps}fps</b> · <b>${COMPARE.plat.frames} 帧</b> · ${COMPARE.plat.mb}MB</div>
+      <video src="assets/clips/${esc(COMPARE.plat.file)}" controls preload="metadata" playsinline muted loop></video>
+      <div style="margin-top:8px;font:11px/1.6 var(--mono);color:var(--dim2)">平台评分 F = <b style="color:var(--acc)">${COMPARE.plat.F}</b></div>
+    </div>
+  </div>
+
+  <table>
+    <tr><th>指标</th><th>直接调大模型</th><th>经平台处理</th><th>变化</th></tr>
+    <tr><td>帧率</td><td>${COMPARE.raw.fps} fps</td><td><b>${COMPARE.plat.fps} fps</b></td><td style="color:var(--ok)"><b>×2</b></td></tr>
+    <tr><td>总帧数</td><td>${COMPARE.raw.frames}</td><td><b>${COMPARE.plat.frames}</b></td><td style="color:var(--ok)"><b>+${COMPARE.plat.frames - COMPARE.raw.frames} 帧（插值）</b></td></tr>
+    <tr><td>时长</td><td>${COMPARE.raw.dur}s</td><td>${COMPARE.plat.dur}s</td><td>不变（不拉长）</td></tr>
+    <tr><td>文件大小</td><td>${COMPARE.raw.mb}MB</td><td>${COMPARE.plat.mb}MB</td><td style="color:var(--ok)">−${(100 - COMPARE.plat.mb / COMPARE.raw.mb * 100).toFixed(0)}%</td></tr>
+    <tr><td>平台评分 F</td><td>${COMPARE.raw.F}</td><td><b>${COMPARE.plat.F}</b></td><td style="color:var(--ok)">+${(COMPARE.plat.F - COMPARE.raw.F).toFixed(4)}</td></tr>
+    <tr><td>处理耗时</td><td>—</td><td><b>${COMPARE.sec} 秒</b></td><td>ffmpeg minterpolate</td></tr>
+  </table>
+
+  <div class="note">
+    <b>所以平台到底做了什么？</b>把 30fps 的素材在<u>不改变时长、不拉长画面</u>的前提下，插值成 60fps（+147 帧），
+    同时用平台自带的评分器给出可比较的质量分（${COMPARE.raw.F} → ${COMPARE.plat.F}）。
+    <b>这不是"重新生成"，是同一条素材的可验证增强。</b>
+  </div>
 </section>
 
 <section id="keyframes">
-  <h2><span class="n">02</span>关键帧：三张候选 → 五维打分 → 自动选优</h2>
+  <h2><span class="n">03</span>关键帧：候选 → 五维打分 → 自动选优</h2>
   <p class="lead">Kolors（中文原生文生图）出 3–6 张候选，本地五维打分（Sface / Ssharp / Sstyle / Scomp / Sbad），Top1 作为 i2v 首帧。</p>
   <div class="grid g3">
     ${KEYFRAMES.map((k) => `<div class="kf${k.note.includes('Top1') ? ' top' : ''}">
@@ -316,7 +362,7 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="evidence">
-  <h2><span class="n">03</span>核心发现：评分器和审美目标并不同向</h2>
+  <h2><span class="n">04</span>核心发现：评分器和审美目标并不同向</h2>
   <p class="lead">这是本项目唯一「别人没讲过」的东西：现有视频质量代理指标会给纯噪声更高分。以下是可复现的实测。</p>
 
   <table>
@@ -335,7 +381,7 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="platform">
-  <h2><span class="n">04</span>平台全貌（可点开的真实界面，不是效果图）</h2>
+  <h2><span class="n">05</span>平台全貌（可点开的真实界面，不是效果图）</h2>
   <p class="lead">下面三个页面是<b>本地真实界面的静态副本</b>：能点、能展开、能看全部参数与卡片。每个页面顶部都标了「静态预览」——因为生成与数据需要本地后端，静态托管承载不了。</p>
   ${DEMO_RECORDING ? `<div class="card" style="margin-bottom:16px">
     <h3>完整链路录屏（本地 8G 机器实录）</h3>
@@ -358,7 +404,7 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="cloud">
-  <h2><span class="n">05</span>在线全功能：关键帧 → 选优 → 视频 → 入库</h2>
+  <h2><span class="n">06</span>在线全功能：关键帧 → 选优 → 视频 → 入库</h2>
   <p class="lead">这一段<b>真的调云端后端</b>（不是我机器的 8418）。后端跑在独立服务器上，模型走 Seedance / Seedream，Key 只在后端 Secrets 里，浏览器拿不到也传不出。</p>
 
   <div class="card" style="margin-bottom:14px">
@@ -388,7 +434,7 @@ const html = `<!DOCTYPE html>
       <select id="ccRatio" style="height:30px"><option selected>16:9</option><option>9:16</option><option>1:1</option></select>
       <select id="ccDur" style="height:30px"><option selected>5</option><option>8</option><option>10</option></select>
       <input id="ccSeed" placeholder="seed（可空）" style="width:110px;height:30px;padding:0 8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:12px/1.6 var(--mono)">
-      <button class="btn acc" id="ccVideo" style="height:30px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer" disabled>生成视频</button>
+      <button class="btn acc" id="ccVideo" style="height:30px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer" title="有选中候选则用它作首帧（i2v）；否则用提示词直接文生视频（t2v）">生成视频</button>
       <span id="ccJob" style="font:11px/1.6 var(--mono);color:var(--dim)"></span>
     </div>
     <video id="ccOut" controls style="width:100%;display:none;border-radius:8px;background:#000"></video>
@@ -438,7 +484,7 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="byok">
-  <h2><span class="n">06</span>用你自己的 Key 出一段云端视频（BYOK）</h2>
+  <h2><span class="n">07</span>用你自己的 Key 出一段云端视频（BYOK）</h2>
   <p class="lead">平台不内置任何 Key。Key 只存在你自己浏览器的 localStorage，不上传、不进静态包、日志自动脱敏。</p>
   <div id="byokPanel"></div>
   <div class="note">
@@ -447,7 +493,7 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="boundary">
-  <h2><span class="n">07</span>能力边界（主动交代）</h2>
+  <h2><span class="n">⑧</span>能力边界（主动交代）</h2>
   <table>
     <tr><th>项</th><th>事实</th></tr>
     <tr><td>本机显存</td><td>RTX 5060 Laptop <b>8GB</b>；开放档位需求：720p≈12.6GB / 1080p≈21.8GB → 本机只能跑 640×384·720×480</td></tr>
@@ -458,8 +504,50 @@ const html = `<!DOCTYPE html>
   </table>
 </section>
 
+<section id="features">
+  <h2><span class="n">⑨</span>功能全景（平台一共做了什么）</h2>
+  <p class="lead">按「能不能点开验证」排序。每一条都给出证据位置，评委可以逐条核对，不需要相信文案。</p>
+  <table>
+    <tr><th>层</th><th>能力</th><th>证据在哪</th><th>状态</th></tr>
+    <tr><td rowspan="4">生成</td><td>文生视频（万相 2.6-t2v，1080p）</td><td><a href="#compare">② 处理前后</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>图生视频（首帧驱动，H3 本地 / 万相 i2v）</td><td><a href="#cloud">⑥ 在线全功能</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>文生关键帧（多候选并出）</td><td><a href="#keyframes">③ 关键帧</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>双引擎切换（H3 / Wan2.2 / Wanx）</td><td><a href="#platform">⑤ 平台全貌</a></td><td><span class="tag ok">已实测</span></td></tr>
+
+    <tr><td rowspan="4">评估</td><td>五维质量打分（Sface·Ssharp·Sstyle·Scomp − Sbad）</td><td><a href="#keyframes">③ 关键帧</a> / <a href="#cloud">⑥ 打分面板</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>退化检测（噪声 / 模糊 / 纯色三判据）</td><td><a href="#evidence">④ 核心发现</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>评分器基准（n=21，AUC / Cohen's d）</td><td><a href="#evidence">④ 核心发现</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>语义打分（Qwen-VL，可选）</td><td>后端 <code>/api/scores</code></td><td><span class="tag warn">需 Key</span></td></tr>
+
+    <tr><td rowspan="3">选优</td><td>自动选优（Top1 进 i2v）</td><td><a href="#keyframes">③ 关键帧</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>手动改选（用户覆盖自动结果）</td><td><a href="#cloud">⑥ 候选点击</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>前置校验（比例不符直接拦）</td><td>错误码 <code>KF_ASPECT_MISMATCH</code></td><td><span class="tag ok">已实测</span></td></tr>
+
+    <tr><td rowspan="3">后处理</td><td>插帧 30→60fps（时长不变 +147 帧）</td><td><a href="#compare">② 处理前后</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>RIFE 真权重 / ffmpeg 双后端</td><td><code>/api/postprocess</code></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>双版本分存（native 打分 / enhanced 展示）</td><td>作品库两条记录</td><td><span class="tag ok">已实测</span></td></tr>
+
+    <tr><td rowspan="3">工程</td><td>任务状态机（8 态 64 对转移）</td><td><code>cloud/core.mjs</code></td><td><span class="tag ok">穷举验证</span></td></tr>
+    <tr><td>统一错误码 + 负面用例（54 项审计）</td><td><code>node cloud/audit.mjs</code></td><td><span class="tag ok">PASS 53</span></td></tr>
+    <tr><td>断点恢复 / 任务持久化</td><td>门禁 <code>task-recovery</code></td><td><span class="tag ok">PASS</span></td></tr>
+
+    <tr><td rowspan="2">实验</td><td>贝叶斯寻优 + A/B/C 对照 + 消融</td><td><a href="#cloud">⑥ 实验图表</a></td><td><span class="tag ok">真实数据</span></td></tr>
+    <tr><td>258 参数体系 + 22 条规则</td><td><a href="preview/params.html">参数面板副本</a></td><td><span class="tag ok">可点开</span></td></tr>
+
+    <tr><td rowspan="2">接入</td><td>BYOK（访客自带 Key）</td><td><a href="#byok">⑦ BYOK</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td>camera_fixed / generate_audio / watermark / seed</td><td>BYOK 面板开关</td><td><span class="tag ok">已实测</span></td></tr>
+  </table>
+  <div class="note">
+    合计 <b>21 项能力</b>：18 项已实测可验证，1 项需 Key（Qwen-VL），2 项为工程内部（状态机/错误码）但可跑脚本复现。
+    <div style="margin-top:10px"><a href="assets/features-overview.png" target="_blank" style="color:var(--acc)">↓ 下载图片版（1180×1532，可直接贴进帖子）</a></div>
+  </div>
+  <div style="margin-top:16px">
+    <img src="assets/features-overview.png" alt="VisInter-Agent 功能全景" loading="lazy" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff">
+  </div>
+</section>
+
 <section id="howto">
-  <h2><span class="n">08</span>本地完整版怎么跑起来</h2>
+  <h2><span class="n">⑩</span>本地完整版怎么跑起来</h2>
   <p class="lead">完整能力（本地生成 / 关键帧选优 / 任务持久化 / 归档 / 七层审计）需要在你自己的机器上跑。</p>
   <ol class="steps">
     <li>装 Node ≥22 与 ComfyUI，<code>git clone</code> 项目（零第三方依赖，无 package.json）</li>
@@ -514,6 +602,24 @@ window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
 </script>
 <script>
 window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
+</script>
+<script>
+window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
+</script>
+<script>
+window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
+</script>
+<script>
+window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
+</script>
+<script>
+window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
+</script>
+<script>
+window.__AVP_API_BASE__ = "https://e72ec0b09fb516.app.lhr.life";
+</script>
+<script>
+window.__AVP_API_BASE__ = "http://115.29.240.107:8787";
 </script>
 <script>
 ${cloudClient}
@@ -590,7 +696,7 @@ ${byok}
           say('已选中候选 → 可出视频', 'ok');
         };
       });
-      $('ccVideo').disabled = !sel;
+      $('ccVideo').disabled = false;   // 无候选也可直接文生视频
       say('候选 ' + cands.length + ' 张 · 选中第 1 张', 'ok');
     } catch (e) {
       say('生成失败：' + (e.code || '') + ' ' + e.message, 'bad');
@@ -598,13 +704,14 @@ ${byok}
   };
 
   $('ccVideo').onclick = async function () {
-    if (!sel) return;
+    var prompt = $('ccPrompt').value.trim();
+    if (!prompt) { say('先填提示词', 'bad'); return; }
     this.disabled = true;
-    say('提交视频任务…');
+    say(sel ? '提交视频任务（首帧驱动 i2v）…' : '提交视频任务（文生视频 t2v）…');
     try {
       var sub = await C.video({
         prompt: $('ccPrompt').value.trim(),
-        first_frame: sel.url,
+        first_frame: sel ? sel.url : null,
         resolution: $('ccRes').value,
         ratio: $('ccRatio').value,
         duration: Number($('ccDur').value),
