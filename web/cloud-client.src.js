@@ -11,7 +11,18 @@
 (function (g) {
   'use strict';
   var STORE = 'avp.api.base';
+  var TOK = 'avp.user.token';
   var BUILD_BASE = (typeof __AVP_API_BASE__ === 'string' ? __AVP_API_BASE__ : '');
+
+  /* 用户令牌：后端强制鉴权后，匿名请求一律 401。令牌只存本机 localStorage，
+     由 /api/auth/register 领取（一次性返回），或由使用者粘贴管理员令牌。 */
+  function token() {
+    try { return localStorage.getItem(TOK) || ''; } catch { return ''; }
+  }
+  function setToken(t) {
+    try { t ? localStorage.setItem(TOK, String(t)) : localStorage.removeItem(TOK); } catch { /* 隐私模式 */ }
+    return token();
+  }
 
   function base() {
     try { return (localStorage.getItem(STORE) || BUILD_BASE || '').replace(/\/+$/, ''); } catch { return BUILD_BASE; }
@@ -21,11 +32,26 @@
     return base();
   }
 
+  /* 后端返回的签名链接是 /files/... 相对路径（服务端不知道自己的公网域名），
+     这里统一补成绝对地址，否则站点换域名后 <video src> 会打到静态站自己身上。 */
+  function absolutize(v) {
+    if (Array.isArray(v)) { v.forEach(function (x, i) { v[i] = absolutize(x); }); return v; }
+    if (!v || typeof v !== 'object') return v;
+    var b = base();
+    Object.keys(v).forEach(function (k) {
+      var x = v[k];
+      if (typeof x === 'string' && b && x.indexOf('/files/') === 0) v[k] = b + x;
+      else if (x && typeof x === 'object') v[k] = absolutize(x);
+    });
+    return v;
+  }
+
   async function call(method, pathname, body, opts) {
     var b = base();
     if (!b) throw Object.assign(new Error('未配置后端地址（设置里填 https://…）'), { code: 'NO_BASE' });
     var o = { method: method, headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout((opts && opts.timeoutMs) || 120000) };
     if (opts && opts.admin) o.headers['x-admin-token'] = opts.admin;
+    else if (token()) o.headers['Authorization'] = 'Bearer ' + token();
     if (body !== undefined && body !== null) o.body = JSON.stringify(body);
     var r;
     try { r = await fetch(b + pathname, o); }
@@ -39,14 +65,26 @@
       var err = (json && json.error) || {};
       throw Object.assign(new Error(err.message || ('HTTP ' + r.status)), { code: err.code || 'HTTP_' + r.status, detail: err.detail, status: r.status });
     }
-    return json || {};
+    return absolutize(json || {});
   }
 
   var api = {
     get base() { return base(); },
     setBase: setBase,
     buildBase: BUILD_BASE,
+    get token() { return token(); },
+    setToken: setToken,
     raw: call,
+
+    /* 账号：首次访问领一个令牌，之后所有请求自动带 Authorization: Bearer */
+    async register() {
+      var r = await call('POST', '/api/auth/register', {});
+      if (r && r.token) setToken(r.token);
+      return r;
+    },
+    me: () => call('GET', '/api/auth/me'),
+    logout() { setToken(''); return true; },
+
     health: () => call('GET', '/api/health'),
     config: () => call('GET', '/api/config'),
 

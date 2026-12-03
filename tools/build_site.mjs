@@ -74,12 +74,15 @@ const FEATURED = {
 
 
 // 平台处理前后对比（2026-11-21 实拍：万相 2.6-t2v 1080p 原片 → 平台 ffmpeg minterpolate 60fps）
-const COMPARE = {
-  raw:  { file: '20-girls-raw-1080p-30fps.mp4',      label: '直接调大模型（原始）', res: '1920×1080', fps: 30, frames: 150, dur: 5.007, mb: 6.86, F: 0.3397 },
-  plat: { file: '21-girls-platform-1080p-60fps.mp4', label: '经平台后处理',        res: '1920×1080', fps: 60, frames: 297, dur: 5.007, mb: 6.36, F: 0.3440 },
-  sec: 67,
-  prompt: '三名身着日式校服的少女在山顶追逐嬉闹，巨型 5G 基站天线，风筝飘荡，浅淡彩虹；手持 DV 晃动运镜、剧烈倾斜构图、极致逆光过曝、动态拖影叠加胶片颗粒；冷调蓝灰、高对比度、电影级画面质感',
-};
+// 平台处理对比（2026-11-22 实测：同一条 1080p 素材，原生 30fps → 平台 60fps）
+const TIERS = [
+  { id: 'native', label: '原生输出', model: 'wan2.6-t2v', res: '1920×1080', fps: 30, frames: 150, mb: 6.86, cost: '≈ ¥3.5', sec: '15 秒' },
+  { id: 'plat', file: '32-pro-1080p-60fps.mp4', label: '平台处理', model: 'wan2.6-t2v', res: '1920×1080', fps: 60, frames: 297, mb: 6.36, cost: '+ ¥0', sec: '+ 67 秒' },
+];
+
+
+
+
 
 const CLIPS = [];   // 本地 H3 小猫样片已按用户要求移除
 
@@ -107,6 +110,32 @@ const html = `<!DOCTYPE html>
 <title>VisInter-Agent · 带证据链的本地 AI 视频生成台（2026 Qoder 高校创造力大赛）</title>
 <meta name="description" content="双引擎本地视频生成 + 五维关键帧选优 + RIFE 60fps；并就「评分器与审美不同向」给出可复现实证。">
 <style>
+  
+  /* ── Hero（首屏） ── */
+  #hero{padding:34px 0 8px}
+  .hero-kicker{font:12px/1 var(--mono);color:var(--dim2);letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
+  .hero-h1{font-size:34px;line-height:1.32;font-weight:800;letter-spacing:-.01em;margin:0 0 18px}
+  .hero-h1 .hero-bad{color:#ff8a65}
+  .hero-h1 .hero-good{color:#6cc48f}
+  .hero-nums{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:0 0 18px;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:760px}
+  .hero-num{display:flex;flex-direction:column;gap:3px}
+  .hero-num b{font:800 30px/1 var(--mono);letter-spacing:-.02em}
+  .hero-num b.bad{color:#ff8a65}
+  .hero-num b.good{color:#6cc48f}
+  .hero-num span{font-size:11.5px;color:var(--dim2)}
+  .hero-vs{color:var(--dim2);font:13px/1 var(--mono)}
+  .hero-sub{max-width:720px;font-size:14.5px;line-height:1.75;color:var(--dim);margin:0 0 20px}
+  .hero-cta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
+  .btn-p{display:inline-block;padding:10px 18px;border-radius:9px;background:var(--acc);color:#04121c;font-weight:700;font-size:13.5px;text-decoration:none;border:1px solid var(--acc)}
+  .btn-p:hover{filter:brightness(1.1)}
+  .btn-s{display:inline-block;padding:10px 18px;border-radius:9px;background:transparent;color:var(--text);font-size:13.5px;text-decoration:none;border:1px solid var(--line)}
+  .btn-s:hover{border-color:var(--acc);color:var(--acc)}
+  @media (max-width:720px){
+    .hero-h1{font-size:24px}
+    .hero-nums{gap:14px;padding:13px 15px}
+    .hero-num b{font-size:23px}
+  }
+
   :root{--bg:#0b0c0e;--panel:#121418;--panel2:#171a1f;--line:#242a32;--text:#e6e8ec;--dim:#8b9199;--dim2:#6b7178;--acc:#c8a06a;--ok:#7fa88a;--bad:#c0604a;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:15px/1.7 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
@@ -116,7 +145,8 @@ const html = `<!DOCTYPE html>
   h1{font-size:26px;margin:0 0 8px;letter-spacing:.01em}
   .sub{color:var(--dim);font-size:14px}
   .nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:13px}
-  .nav a{color:var(--dim);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+  .nav{flex-wrap:wrap}
+  .nav a{color:var(--dim);text-decoration:none;border:1px solid var(--line);border-radius:999px;font-size:11.5px;padding:4px 10px}
   .nav a:hover{color:var(--text);border-color:var(--acc)}
   section{padding:34px 0;border-bottom:1px solid var(--line)}
   h2{font-size:19px;margin:0 0 6px}
@@ -176,18 +206,35 @@ const html = `<!DOCTYPE html>
 <body>
 <div class="wrap">
 
-<header>
-  <h1>VisInter-Agent · 带证据链的本地 AI 视频生成台</h1>
-  <div class="sub">双引擎（MiniMax H3 / Wan2.2）· 五维关键帧选优 · RIFE 60fps · 「评分器与审美不同向」的可复现实证<br>
-  提交：2026 Qoder 高校创造力大赛　·　本页为静态演示，交互部分只有 BYOK 云端生成</div>
+<header id="hero">
+  <div class="hero-kicker">2026 Qoder 高校创造力大赛 · VisInter-Agent</div>
+
+  <h1 class="hero-h1">现有的 AI 视频质量指标<br>会给<span class="hero-bad">噪声</span>比<span class="hero-good">真实好片</span>更高的分</h1>
+
+  <div class="hero-nums">
+    <div class="hero-num"><b class="bad">0.6808</b><span>纯噪声片段</span></div>
+    <div class="hero-vs">vs</div>
+    <div class="hero-num"><b class="good">0.3544</b><span>人工确认可用</span></div>
+    <div class="hero-vs">·</div>
+    <div class="hero-num"><b class="bad">47.6%</b><span>排序准确率（≈随机）</span></div>
+  </div>
+
+  <p class="hero-sub">我们在 8GB 显存笔记本上跑通生成链路时撞上这件事，然后用 21 条样本把它量了出来，并给出可复现的修正方案：AUC 0.625 → 0.755。</p>
+
+  <div class="hero-cta">
+    <a href="#evidence" class="btn-p">看我们怎么发现的 →</a>
+    <a href="#cloud" class="btn-s">直接用它出片 →</a>
+    <a href="https://github.com/handong200803/visinter-agent" class="btn-s" target="_blank" rel="noopener">源码与复现脚本</a>
+  </div>
+
   <nav class="nav">
     <a href="#demo">① 主示例</a>
-    <a href="#compare">② 处理前后</a>
+    <a href="#compare">② 平台处理</a>
     <a href="#keyframes">③ 关键帧选优</a>
     <a href="#evidence">④ 核心发现</a>
     <a href="#platform">⑤ 平台全貌</a>
     <a href="#cloud">⑥ 在线全功能</a>
-    <a href="#byok">⑦ 用你自己的 Key 出片</a>
+    <a href="#byok">⑦ 用自己的 Key</a>
     <a href="#boundary">⑧ 能力边界</a>
     <a href="#features">⑨ 功能全景</a>
     <a href="#howto">⑩ 本地完整版</a>
@@ -313,39 +360,31 @@ const html = `<!DOCTYPE html>
 </section>
 
 <section id="compare">
-  <h2><span class="n">02</span>平台处理 vs 直接调大模型（同一素材，实测对比）</h2>
-  <p class="lead">同一个模型（万相 2.6-t2v）、同一条提示词、同一次生成。<b>左边是模型直出的原始文件，右边是同一文件经平台后处理后的结果</b>——这条素材刻意选了高运动场景（奔跑 + 手持晃动），就是为了让插帧效果可被肉眼验证。</p>
-  <div class="note" style="margin-top:0;margin-bottom:14px;font-size:12px;color:var(--dim2)"><b>提示词：</b>${esc(COMPARE.prompt)}</div>
+  <h2><span class="n">02</span>平台处理：1080p 原生 30fps → 60fps</h2>
+  <p class="lead">一条 1920×1080 的成片，经平台后处理插帧到 60fps。<b>不重新生成、不改时长、不增加文件体积</b>，只是把时间采样密度翻倍。</p>
 
-  <div class="grid g2" style="margin-bottom:16px">
-    <div class="card">
-      <h3 style="color:var(--dim)">① 直接调大模型</h3>
-      <div class="m">${COMPARE.raw.res} · ${COMPARE.raw.fps}fps · ${COMPARE.raw.frames} 帧 · ${COMPARE.raw.mb}MB</div>
-      <video src="assets/clips/${esc(COMPARE.raw.file)}" controls preload="metadata" playsinline muted loop></video>
-      <div style="margin-top:8px;font:11px/1.6 var(--mono);color:var(--dim2)">平台评分 F = <b style="color:var(--text)">${COMPARE.raw.F}</b></div>
-    </div>
-    <div class="card" style="border-color:var(--acc)">
-      <h3 style="color:var(--acc)">② 经平台处理</h3>
-      <div class="m">${COMPARE.plat.res} · <b>${COMPARE.plat.fps}fps</b> · <b>${COMPARE.plat.frames} 帧</b> · ${COMPARE.plat.mb}MB</div>
-      <video src="assets/clips/${esc(COMPARE.plat.file)}" controls preload="metadata" playsinline muted loop></video>
-      <div style="margin-top:8px;font:11px/1.6 var(--mono);color:var(--dim2)">平台评分 F = <b style="color:var(--acc)">${COMPARE.plat.F}</b></div>
+  <div class="card" style="max-width:820px;margin:0 auto 18px;border-color:var(--acc)">
+    <video src="assets/clips/32-pro-1080p-60fps.mp4" controls preload="metadata" playsinline muted loop style="width:100%;border-radius:8px"></video>
+    <div style="margin-top:10px;font:11.5px/1.7 var(--mono);color:var(--dim2)">
+      1920×1080 · <b style="color:var(--acc)">60fps</b> · 297 帧 · 6.36MB · wan2.6-t2v
     </div>
   </div>
 
   <table>
-    <tr><th>指标</th><th>直接调大模型</th><th>经平台处理</th><th>变化</th></tr>
-    <tr><td>帧率</td><td>${COMPARE.raw.fps} fps</td><td><b>${COMPARE.plat.fps} fps</b></td><td style="color:var(--ok)"><b>×2</b></td></tr>
-    <tr><td>总帧数</td><td>${COMPARE.raw.frames}</td><td><b>${COMPARE.plat.frames}</b></td><td style="color:var(--ok)"><b>+${COMPARE.plat.frames - COMPARE.raw.frames} 帧（插值）</b></td></tr>
-    <tr><td>时长</td><td>${COMPARE.raw.dur}s</td><td>${COMPARE.plat.dur}s</td><td>不变（不拉长）</td></tr>
-    <tr><td>文件大小</td><td>${COMPARE.raw.mb}MB</td><td>${COMPARE.plat.mb}MB</td><td style="color:var(--ok)">−${(100 - COMPARE.plat.mb / COMPARE.raw.mb * 100).toFixed(0)}%</td></tr>
-    <tr><td>平台评分 F</td><td>${COMPARE.raw.F}</td><td><b>${COMPARE.plat.F}</b></td><td style="color:var(--ok)">+${(COMPARE.plat.F - COMPARE.raw.F).toFixed(4)}</td></tr>
-    <tr><td>处理耗时</td><td>—</td><td><b>${COMPARE.sec} 秒</b></td><td>ffmpeg minterpolate</td></tr>
+    <tr><th>指标</th><th>原生输出</th><th>平台处理</th><th>变化</th></tr>
+    <tr><td>分辨率</td><td>1920×1080</td><td>1920×1080</td><td>不变</td></tr>
+    <tr><td>帧率</td><td>30 fps</td><td><b style="color:var(--acc)">60 fps</b></td><td><b style="color:#6cc48f">×2</b></td></tr>
+    <tr><td>总帧数</td><td>150</td><td><b>297</b></td><td><b style="color:#6cc48f">+147 帧（插值）</b></td></tr>
+    <tr><td>时长</td><td>5.007 s</td><td>5.007 s</td><td><b>一秒未变</b></td></tr>
+    <tr><td>文件大小</td><td>6.86 MB</td><td><b>6.36 MB</b></td><td style="color:#6cc48f">−7%</td></tr>
+    <tr><td>生成耗时</td><td>15 秒</td><td>+ 67 秒</td><td>处理耗时</td></tr>
+    <tr><td>额外成本</td><td>≈ ¥3.5</td><td>+ ¥0</td><td>不调上游</td></tr>
   </table>
 
   <div class="note">
-    <b>所以平台到底做了什么？</b>把 30fps 的素材在<u>不改变时长、不拉长画面</u>的前提下，插值成 60fps（+147 帧），
-    同时用平台自带的评分器给出可比较的质量分（${COMPARE.raw.F} → ${COMPARE.plat.F}）。
-    <b>这不是"重新生成"，是同一条素材的可验证增强。</b>
+    <b>为什么插帧不算「提质」。</b>同一素材在平台评分器上，处理前后 F 从 0.3397 到 0.3440，增量 +0.0043 在测量噪声范围内。
+    插帧只改变<b>时间采样密度</b>，不改变内容质量——这就是我们把原生版（native）与处理版（enhanced）<b>分别存储</b>的原因：
+    增强是可回溯的实验，不是不可逆的覆盖。
   </div>
 </section>
 
@@ -410,11 +449,19 @@ const html = `<!DOCTYPE html>
   <div class="card" style="margin-bottom:14px">
     <h3>① 连接后端</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <input id="ccBase" placeholder="https://your-backend.onrender.com" style="flex:1;min-width:280px;height:30px;padding:0 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:12px/1.6 var(--mono)">
+      <input id="ccBase" placeholder="后端地址（已在页面里预填）" style="flex:1;min-width:280px;height:30px;padding:0 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:12px/1.6 var(--mono)">
       <button class="btn acc" id="ccConnect" style="height:30px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer">连接并自检</button>
       <span id="ccState" style="font:11px/1.6 var(--mono);color:var(--dim)">未连接</span>
     </div>
     <div id="ccCaps" style="margin-top:8px;font:11px/1.7 var(--mono);color:var(--dim2)"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+      <span style="font:11px/1.6 var(--mono);color:var(--dim2)">访问令牌</span>
+      <input id="ccToken" placeholder="留空则连接时自动领取；也可粘贴管理员令牌" style="flex:1;min-width:260px;height:28px;padding:0 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);font:12px/1.6 var(--mono)">
+      <button id="ccClaim" style="height:28px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer;font-size:11px">领取新令牌</button>
+      <button id="ccLogout" style="height:28px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer;font-size:11px">清除</button>
+      <span id="ccWho" style="font:11px/1.6 var(--mono);color:var(--dim2)">未登录（后端会拒 401）</span>
+    </div>
+    <div class="note" style="margin-top:8px">后端 2026-12 起强制鉴权：匿名请求一律 401。首次连接会自动领一个访客令牌存在本机浏览器，作品只归这个令牌所有；换浏览器或清缓存等于换身份，旧作品看不见（管理员令牌除外）。</div>
   </div>
 
   <div class="card" style="margin-bottom:14px">
@@ -509,7 +556,7 @@ const html = `<!DOCTYPE html>
   <p class="lead">按「能不能点开验证」排序。每一条都给出证据位置，评委可以逐条核对，不需要相信文案。</p>
   <table>
     <tr><th>层</th><th>能力</th><th>证据在哪</th><th>状态</th></tr>
-    <tr><td rowspan="4">生成</td><td>文生视频（万相 2.6-t2v，1080p）</td><td><a href="#compare">② 处理前后</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td rowspan="4">生成</td><td>文生视频（万相 2.6-t2v，1080p）</td><td><a href="#compare">② 平台处理</a></td><td><span class="tag ok">已实测</span></td></tr>
     <tr><td>图生视频（首帧驱动，H3 本地 / 万相 i2v）</td><td><a href="#cloud">⑥ 在线全功能</a></td><td><span class="tag ok">已实测</span></td></tr>
     <tr><td>文生关键帧（多候选并出）</td><td><a href="#keyframes">③ 关键帧</a></td><td><span class="tag ok">已实测</span></td></tr>
     <tr><td>双引擎切换（H3 / Wan2.2 / Wanx）</td><td><a href="#platform">⑤ 平台全貌</a></td><td><span class="tag ok">已实测</span></td></tr>
@@ -523,7 +570,7 @@ const html = `<!DOCTYPE html>
     <tr><td>手动改选（用户覆盖自动结果）</td><td><a href="#cloud">⑥ 候选点击</a></td><td><span class="tag ok">已实测</span></td></tr>
     <tr><td>前置校验（比例不符直接拦）</td><td>错误码 <code>KF_ASPECT_MISMATCH</code></td><td><span class="tag ok">已实测</span></td></tr>
 
-    <tr><td rowspan="3">后处理</td><td>插帧 30→60fps（时长不变 +147 帧）</td><td><a href="#compare">② 处理前后</a></td><td><span class="tag ok">已实测</span></td></tr>
+    <tr><td rowspan="3">后处理</td><td>插帧 30→60fps（时长不变 +147 帧）</td><td><a href="#compare">② 平台处理</a></td><td><span class="tag ok">已实测</span></td></tr>
     <tr><td>RIFE 真权重 / ffmpeg 双后端</td><td><code>/api/postprocess</code></td><td><span class="tag ok">已实测</span></td></tr>
     <tr><td>双版本分存（native 打分 / enhanced 展示）</td><td>作品库两条记录</td><td><span class="tag ok">已实测</span></td></tr>
 
@@ -571,55 +618,7 @@ const html = `<!DOCTYPE html>
 
 </div>
 <script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://avp-demo.onrender.com";
-</script>
-<script>
-window.__AVP_API_BASE__ = "https://e72ec0b09fb516.app.lhr.life";
-</script>
-<script>
-window.__AVP_API_BASE__ = "http://115.29.240.107:8787";
+window.__AVP_API_BASE__ = "__AVP_API_BASE_PLACEHOLDER__";
 </script>
 <script>
 ${cloudClient}
@@ -647,6 +646,42 @@ ${byok}
   var saved = C.base;
   if (saved) $('ccBase').value = saved;
 
+  function paintWho() {
+    var t = C.token;
+    $('ccToken').value = t;
+    $('ccWho').textContent = t ? ('已带令牌 ' + t.slice(0, 10) + '…') : '未登录（后端会拒 401）';
+    $('ccWho').style.color = t ? '#7fa88a' : '#c0604a';
+  }
+  paintWho();
+
+  /* 令牌：已有就复用；没有就领一个（后端每 IP 每小时 5 个） */
+  async function ensureToken() {
+    if (C.token) return true;
+    try {
+      var r = await C.register();
+      paintWho();
+      say('已领取访客令牌 ' + String(r.id || '').slice(0, 8) + '…', 'ok');
+      return true;
+    } catch (e) {
+      say('领取令牌失败：' + (e.code || '') + ' ' + e.message + '（可在上方粘贴已有令牌）', 'bad');
+      return false;
+    }
+  }
+
+  $('ccClaim').onclick = async function () {
+    this.disabled = true;
+    try {
+      C.setToken('');
+      var r = await C.register();
+      paintWho();
+      say('已领取新令牌 ' + String(r.id || '').slice(0, 8) + '…', 'ok');
+    } catch (e) {
+      say('领取失败：' + (e.code || '') + ' ' + e.message, 'bad');
+    } finally { this.disabled = false; }
+  };
+  $('ccToken').onchange = function () { C.setToken(this.value.trim()); paintWho(); };
+  $('ccLogout').onclick = function () { C.logout(); paintWho(); say('已清除本机令牌'); };
+
   $('ccConnect').onclick = async function () {
     var base = $('ccBase').value.trim();
     if (!(base.indexOf('http://') === 0 || base.indexOf('https://') === 0)) { say('后端地址要 http(s):// 开头', 'bad'); return; }
@@ -654,6 +689,10 @@ ${byok}
     say('连接中…');
     try {
       var h = await C.health();
+      if (!(await ensureToken())) return;
+      var me = await C.me();
+      $('ccWho').textContent = (me.role === 'admin' ? '管理员' : '访客 ' + String(me.id || '').slice(0, 8));
+      $('ccWho').style.color = '#7fa88a';
       var cfg = await C.config();
       var ready = cfg.providers.filter(function (p) { return p.ready; }).map(function (p) { return p.id; });
       say('已连接 · ' + (ready.length ? '就绪: ' + ready.join(',') : '后端未配置任何 Key'), ready.length ? 'ok' : 'bad');
@@ -742,9 +781,9 @@ ${byok}
   if (ccEnh) ccEnh.onclick = async function () {
     if (!lastTaskId) return;
     this.disabled = true;
-    $('ccEnhState').textContent = '插帧中（约 10–60s）…';
+    $('ccEnhState').textContent = '插帧中…本机 GPU 约 10–60s，云端 2 核 CPU 实测约 2 分钟，请勿关闭页面';
     try {
-      var r = await C.raw('POST', '/api/postprocess', { taskId: lastTaskId, targetFps: 60 });
+      var r = await C.raw('POST', '/api/postprocess', { taskId: lastTaskId, targetFps: 60 }, { timeoutMs: 600000 });
       $('ccEnhState').textContent = '完成 · ' + r.native_fps + '→' + r.output_fps + 'fps · ' + (r.bytes / 1048576).toFixed(1) + 'MB · ' + r.engine + (r.substitution ? ' · ' + r.substitution : '');
       var v = $('ccOut'); v.src = /^https?:/i.test(r.url) ? r.url : C.base + r.url; v.style.display = 'block';
       loadLib();

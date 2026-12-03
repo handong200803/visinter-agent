@@ -50,6 +50,7 @@ const PORT = Number(ARGV_PORT || process.env.PORT || 8787) || 8787;
 const ALLOW_ORIGINS = String(process.env.ALLOW_ORIGINS || process.env.ALLOW_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
 const DEMO_QUOTA = Number(process.env.DEMO_QUOTA || 20);      // 每用户每日生成次数上限（0=不限）
 const RATE_PER_MIN = Number(process.env.RATE_PER_MIN || 120); // 每身份每分钟请求上限
+const REG_PER_HOUR = Number(process.env.REGISTER_PER_HOUR || 20); // 每 IP 每小时可注册令牌数（同一出口 IP 多人演示时调大）
 const OPEN_ACCESS = process.env.AVP_OPEN_ACCESS === '1';      // 仅本地调试：显式关闭鉴权
 const POLL_MS = Number(process.env.POLL_MS || 6000);
 const MAX_WAIT_MS = Number(process.env.MAX_WAIT_MS || 30 * 60 * 1000);
@@ -236,7 +237,7 @@ const server = http.createServer(async (req, res) => {
       const bucket = Math.floor(Date.now() / 3600000);
       const k = 'reg|' + ip + '|' + bucket;
       const n = (rate.get(k) || 0) + 1;
-      if (n > 5) fail('RATE_LIMIT', '同一 IP 每小时最多注册 5 个令牌');
+      if (n > REG_PER_HOUR) fail('RATE_LIMIT', `同一 IP 每小时最多注册 ${REG_PER_HOUR} 个令牌`);
       rate.set(k, n);
       const usr = store.createUser({});
       return send(201, { id: usr.id, token: usr.token, quota: { perDay: DEMO_QUOTA } });
@@ -253,6 +254,7 @@ const server = http.createServer(async (req, res) => {
       const q = store.takeQuota(me.id, isAdmin ? 0 : DEMO_QUOTA);
       if (!q.ok) fail('QUOTA', `今日演示配额已用完（${q.used}/${q.limit}）`);
       const b = await body();
+      if (!String(b.prompt || '').trim()) fail('BAD_REQUEST', '缺少 prompt');
       const prov = provider('image');
       const count = Math.max(1, Math.min(6, Number(b.count || 4)));
       const baseSeed = Number(b.seed || Math.floor(Math.random() * 1e6));
@@ -320,6 +322,7 @@ const server = http.createServer(async (req, res) => {
       const q = store.takeQuota(me.id, isAdmin ? 0 : DEMO_QUOTA);
       if (!q.ok) fail('QUOTA', `今日演示配额已用完（${q.used}/${q.limit}）`);
       const b = await body();
+      if (!String(b.prompt || '').trim() && !b.first_frame && !b.image_url) fail('BAD_REQUEST', '缺少 prompt（或首帧图）');
       const prov = provider('video', b.provider);
       const t = store.createTask({
         owner: me.id,

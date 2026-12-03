@@ -73,7 +73,7 @@ Qoder Sites（静态）                     云端后端（Render/Fly/Docker）
 
 - `/files/:key` 不认令牌，只认签名：`/files/<key>?exp=<unix>&sig=<hmac>`，由 `signObjectUrl()` 生成，默认 7 天（`OBJECT_URL_TTL`）。裸 key、过期、伪造 sig 全部 `401`。
 - 数据隔离：`tasks / scores / experiments / library` 都带 `owner`，默认只返回本人数据；只有 admin 加 `?all=1` 才能看全站。
-- 配额按用户持久化（`users.quota_date / quota_used`），换 IP 绕不过；另有 `RATE_PER_MIN`（默认 120）每用户每分钟限速。
+- 配额按用户持久化（`users.quota_date / quota_used`），换 IP 绕不过；另有 `RATE_PER_MIN`（默认 120）每用户每分钟限速、`REGISTER_PER_HOUR`（默认 20）每 IP 每小时可领令牌数。
 - CORS 只认 `ALLOW_ORIGINS` 白名单（逗号分隔），名单外来源收不到 `Access-Control-Allow-Origin`；留空则只允许同源。
 - 本机调试可设 `AVP_OPEN_ACCESS=1` 临时关闭鉴权——公网部署禁止使用。
 
@@ -132,7 +132,7 @@ AVP_API_BASE=https://your-backend.onrender.com node tools/build_site.mjs
 
 ## 7. 成本与风控
 
-- **Seedance 按成功计费**（约 ¥0.5/秒，mini 720p 刊例）；`DEMO_QUOTA=20` 是每 IP 每日上限，评委场景建议 10–20 次。
+- **Seedance 按成功计费**（约 ¥0.5/秒，mini 720p 刊例）；`DEMO_QUOTA=20` 是每用户每日上限（按令牌计，不再按 IP），评委场景建议 10–20 次。
 - 失败/审核不过不计费，但**排队中的任务会占额度**，必要时 `DELETE /api/v3/contents/generations/tasks/{id}` 取消。
 - 对象存储：本地卷最省；切 R2 时把 `S3_PUBLIC_BASE` 指向公开域名即可让作品跨设备直接播放。
 
