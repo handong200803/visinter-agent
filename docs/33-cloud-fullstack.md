@@ -58,8 +58,24 @@ Qoder Sites（静态）                     云端后端（Render/Fly/Docker）
 | GET | `/api/scores/:taskId` | 取分数 |
 | POST/GET | `/api/experiments` | 对照实验记录（写需 `ADMIN_TOKEN`） |
 | POST | `/api/optimize` | 贝叶斯寻优一轮（需 admin） |
-| GET | `/api/library` | 作品库（跨设备） |
-| GET | `/files/:key` | 对象流（本地卷后端） |
+| GET | `/api/library` | 作品库（跨设备，只返回本人） |
+| POST | `/api/auth/register` | 领取普通用户令牌 → `{id, token}`（每 IP 每小时 5 个） |
+| GET | `/api/auth/me` | 当前身份（role / 今日用量） |
+| GET | `/files/:key` | 对象流；必须带 `?exp=&sig=` 签名（本地卷后端） |
+
+**鉴权（2026-12 整改后强制）**：除 `/api/health` 外，所有接口都要令牌。
+
+| 场景 | 请求头 | 说明 |
+|---|---|---|
+| 管理端 / 脚本 | `x-admin-token: $ADMIN_TOKEN` | `ADMIN_TOKEN` 留空时首次启动自动生成，写入 `DATA_DIR/admin.token`（0600） |
+| 普通用户 | `Authorization: Bearer <token>` | 先用 `POST /api/auth/register` 领取，token 只在返回里出现一次（库里存 sha256） |
+| 不带令牌 | — | `/api/*` 一律 `401 UNAUTHORIZED`；普通用户访问 admin 接口返回 `403` |
+
+- `/files/:key` 不认令牌，只认签名：`/files/<key>?exp=<unix>&sig=<hmac>`，由 `signObjectUrl()` 生成，默认 7 天（`OBJECT_URL_TTL`）。裸 key、过期、伪造 sig 全部 `401`。
+- 数据隔离：`tasks / scores / experiments / library` 都带 `owner`，默认只返回本人数据；只有 admin 加 `?all=1` 才能看全站。
+- 配额按用户持久化（`users.quota_date / quota_used`），换 IP 绕不过；另有 `RATE_PER_MIN`（默认 120）每用户每分钟限速。
+- CORS 只认 `ALLOW_ORIGINS` 白名单（逗号分隔），名单外来源收不到 `Access-Control-Allow-Origin`；留空则只允许同源。
+- 本机调试可设 `AVP_OPEN_ACCESS=1` 临时关闭鉴权——公网部署禁止使用。
 
 **统一错误码**：`BAD_REQUEST / UNAUTHORIZED / NOT_FOUND / RATE_LIMIT / QUOTA / PROVIDER_MISSING / UPSTREAM_KEY_INVALID / UPSTREAM_FORBIDDEN / UPSTREAM_BAD_PARAM / UPSTREAM_TIMEOUT / UPSTREAM_FAILED / STATE_INVALID`。前端按 code 分档提示，与本地版语义一致。
 
@@ -69,14 +85,14 @@ Qoder Sites（静态）                     云端后端（Render/Fly/Docker）
 
 ### A. Render（最省事）
 1. 仓库推到 GitHub → Render → New → Blueprint → 选 `cloud/render.yaml`
-2. 填 `ARK_API_KEY`、`ALLOW_ORIGIN`（你的 qodersite 域名）
+2. 填 `ARK_API_KEY`、`ALLOW_ORIGINS`（你的 qodersite 域名，逗号分隔可填多个；旧名 `ALLOW_ORIGIN` 仍兼容）
 3. 首次部署自动挂 1GB 持久盘到 `/data`（SQLite + 对象都在里面）
 
 ### B. 任意 Docker 主机
 ```bash
 docker build -f cloud/Dockerfile -t avp-cloud .
 docker run -d -p 8787:8787 -v avpdata:/data \
-  -e ALLOW_ORIGIN=https://your-site.qodersite.com \
+  -e ALLOW_ORIGINS=https://your-site.qodersite.com \
   -e ARK_API_KEY=*** -e ADMIN_TOKEN=*** avp-cloud
 ```
 
@@ -97,6 +113,12 @@ AVP_API_BASE=https://your-backend.onrender.com node tools/build_site.mjs
 ```
 
 或在 `build_site.mjs` 的 `<script>` 前加一行 `window.__AVP_API_BASE__='https://…'`。
+
+**令牌**：整改后所有 `/api/*` 都要带令牌，页面「连接并自检」也一样。
+- 管理端 / 评委演示：请求头 `x-admin-token: <ADMIN_TOKEN>`
+- 普通用户：先 `POST /api/auth/register` 领 token，再用 `Authorization: Bearer <token>`
+- 预览与下载用后端返回的完整 `/files/...?exp=<unix>&sig=<hmac>` 地址，不要自己拼 key（拼出来是 401）
+- 自检返回 `401` = 页面没带令牌；返回 `403` = 用的是普通用户令牌却调了 admin 接口
 
 ## 6. 验收对照
 

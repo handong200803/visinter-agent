@@ -47,7 +47,7 @@ async function main() {
   const ADMIN = 'avp_' + (await import('node:crypto')).randomBytes(16).toString('hex');
   const envVars = [
     { key: 'DATA_DIR', value: '/data' },
-    { key: 'ALLOW_ORIGIN', value: ORIGIN },
+    { key: 'ALLOW_ORIGINS', value: ORIGIN },
     { key: 'ADMIN_TOKEN', value: ADMIN },
     { key: 'DEMO_QUOTA', value: '20' },
     { key: 'AVP_VIDEO_PROVIDER', value: 'wanx,seedance' },
