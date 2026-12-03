@@ -3,8 +3,8 @@
   "at": "2026-11-18T13:36:00Z",
   "session": "接续完成桌面上寒冬工作台的任务（DSH，2026-11-18 20:17 起）",
   "node": {
-    "used": "C:\\Users\\mechrevo\\Desktop\\ds-harness-desktop\\runtime\\node\\node.exe (v24.19.0)",
-    "note": "PATH 首位 D:\\个人知识库\\node.exe 在本机对写操作返回 EPERM，会让依赖落盘的验收假失败；本轮全部验收改用 runtime node"
+    "used": "<HOME>\\Desktop\\ds-harness-desktop\\runtime\\node\\node.exe (v24.19.0)",
+    "note": "PATH 首位 <KB_ROOT>\\node.exe 在本机对写操作返回 EPERM，会让依赖落盘的验收假失败；本轮全部验收改用 runtime node"
   },
   "gates": {
     "build_all": "成功 7 · 失败 0 · 2.2s",

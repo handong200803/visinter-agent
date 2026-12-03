@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLOUD = process.env.CLOUD_ROOT || 'D:\\云盘';
 const CACHE = process.env.CACHE_ROOT || 'D:\\缓存';
-const FFMPEG = process.env.AVP_FFMPEG || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe';
+const FFMPEG = process.env.AVP_FFMPEG || 'ffmpeg';
 const S = require(path.join(ROOT, 'server', 'scoring.js'));
 const D = require(path.join(ROOT, 'server', 'detail.js'));
 

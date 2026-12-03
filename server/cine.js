@@ -34,8 +34,8 @@ const CACHE_ROOT = process.env.CACHE_ROOT || 'D:\\缓存';
 const CLOUD_ROOT = process.env.CLOUD_ROOT || 'D:\\云盘';
 const CINE_DIR = path.join(CACHE_ROOT, 'avp', 'cine');
 const OUTPUT_DIR = path.join(CLOUD_ROOT, '02-视频', '成片');
-const FFMPEG = process.env.AVP_FFMPEG || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe';
-const FFPROBE = process.env.AVP_FFPROBE || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffprobe.exe';
+const FFMPEG = process.env.AVP_FFMPEG || 'ffmpeg';
+const FFPROBE = process.env.AVP_FFPROBE || 'ffprobe';
 
 /** 规格【一】第 2 步逐字修饰词 / 统一负面词；第 5 步逐字运动提示词 / 视频负面词。 */
 const MODIFIERS = 'masterpiece, best quality, ultra-detailed, 8k uhd, shot on ARRI Alexa Mini, Kodak Vision3 film stock, professional cinematography, award-winning, sharp focus, detailed skin texture, pores visible, volumetric lighting, film grain natural, dark vignette';

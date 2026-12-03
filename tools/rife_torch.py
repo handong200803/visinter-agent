@@ -22,7 +22,7 @@ import cv2
 import numpy as np
 import torch
 
-FFMPEG = os.environ.get("AVP_FFMPEG", "C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe")
+FFMPEG = os.environ.get("AVP_FFMPEG", "ffmpeg")
 _TMP = os.environ.get("AVP_CV_TMP", "D:/avp_cv_tmp")
 MODEL_DIR = os.environ.get("AVP_RIFE_MODEL", r"D:/云盘/03-文档/tools/rife")
 

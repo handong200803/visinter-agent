@@ -29,10 +29,11 @@ function ok(cond, msg, extra) {
   else { fail += 1; log('  ✗ ' + msg + '  ' + (extra || '')); }
 }
 
-function req(port, method, p, payload) {
+function req(port, method, p, payload, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const data = payload === undefined ? null : JSON.stringify(payload);
-    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, (res) => {
+    const headers = { ...extraHeaders, ...(data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}) };
+    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers }, (res) => {
       let buf = '';
       res.on('data', (c) => { buf += c; });
       res.on('end', () => {
@@ -106,7 +107,10 @@ async function waitState(port, id, want, { timeoutMs = 20000 } = {}) {
     ok(h.json.provider && h.json.provider.id === 'mock' && h.json.provider.mode === 'mock', 'health 报 provider（默认 mock 显式标记）', `id=${h.json.provider.id} mode=${h.json.provider.mode} degraded=${h.json.provider.degraded}`);
     ok(h.json.registry.version === '0.1.0' && h.json.registry.params === 258, '注册表版本/参数数', `${h.json.registry.version} / ${h.json.registry.params}`);
     ok(h.json.disk && (h.json.disk.free_gib > 0 || h.json.disk.error), '磁盘可用', `${h.json.disk.mount} 空闲 ${h.json.disk.free_gib}GiB`);
-    ok(h.headers['access-control-allow-origin'] === '*', 'CORS 头存在');
+    const corsLocal = await req(port, 'GET', '/api/health', undefined, { Origin: 'http://127.0.0.1:9999' });
+    ok(corsLocal.headers['access-control-allow-origin'] === 'http://127.0.0.1:9999', 'CORS 只回显本机来源', corsLocal.headers['access-control-allow-origin'] || 'none');
+    const corsEvil = await req(port, 'GET', '/api/health', undefined, { Origin: 'http://evil.example' });
+    ok(!corsEvil.headers['access-control-allow-origin'], 'CORS 不回显外域来源', corsEvil.headers['access-control-allow-origin'] || 'none');
 
     log('\n== devices ==');
     const d = await req(port, 'GET', '/api/devices');

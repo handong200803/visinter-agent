@@ -138,7 +138,7 @@ function validateFirstFrame(file, { width, height }) {
     const st = fs.statSync(file);
     if (!st.isFile() || st.size < 1024) errs.push({ code: 'KF_FRAME_EMPTY', message: '首帧文件为空或过小' });
     // 可解码 + 尺寸
-    const ffprobe = String(process.env.AVP_FFPROBE || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffprobe.exe');
+    const ffprobe = String(process.env.AVP_FFPROBE || 'ffprobe');
     const r = spawnSync(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,codec_name', '-of', 'json', file], { encoding: 'utf8', timeout: 20000 });
     try {
       const j = JSON.parse(r.stdout || '{}');

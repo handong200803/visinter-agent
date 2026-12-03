@@ -8,12 +8,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { adminToken } from './admin-token.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const argOf = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BASE = (argOf('--base', 'http://127.0.0.1:8787') || '').replace(/\/+$/, '');
-const ADMIN = argOf('--admin', process.env.ADMIN_TOKEN || '');
+const ADMIN = argOf('--admin', '') || adminToken();
 
 let pass = 0, fail = 0, warn = 0;
 const bugs = [];
@@ -48,6 +49,13 @@ console.log('【A】静态检查');
   }
   const envEx = fs.readFileSync(path.join(ROOT, 'cloud', '.env.example'), 'utf8');
   ok('.env.example 覆盖 ARK/DASHSCOPE/S3/ADMIN', ['ARK_API_KEY', 'DASHSCOPE_API_KEY', 'S3_BUCKET', 'ADMIN_TOKEN'].every((k) => envEx.includes(k)));
+
+  /* 安全整改回归断言（2026-12）：防止改回"默认全开" */
+  const srv = fs.readFileSync(path.join(ROOT, 'cloud', 'server.mjs'), 'utf8');
+  ok('server 不再默认 CORS(*)，改为白名单回显', !/ALLOW_ORIGIN\s*\|\|\s*'\*'/.test(srv));
+  ok('server 已移除"无令牌放行"分支', !/if \(!ADMIN_TOKEN\) return;/.test(srv) && srv.includes('requireAuth'));
+  ok('server 对 /files 校验 HMAC 签名', srv.includes('verifyObjectSig'));
+  ok('core 导出 signObjectUrl/verifyObjectSig', fs.readFileSync(path.join(ROOT, 'cloud', 'core.mjs'), 'utf8').includes('export function verifyObjectSig'));
 }
 
 /* ── B. 正面契约 ─────────────────────────────── */
@@ -128,12 +136,41 @@ console.log('\n【D】安全');
     if (/sk-[A-Za-z0-9]{16,}|Bearer\s+sk-/.test(r.text)) leaked = true;
   }
   ok('任何响应体不含 Key', !leaked);
-  // 管理接口在设了 ADMIN_TOKEN 时应拦
-  if (ADMIN) {
+  // 鉴权：无令牌一律 401（整改后不再有"ADMIN_TOKEN 为空就放行"的分支）
+  for (const [m, p] of [['GET', '/api/tasks?limit=1'], ['GET', '/api/library?limit=1'], ['GET', '/api/auth/me'], ['POST', '/api/video']]) {
+    const r = await fetch(BASE + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: m === 'POST' ? '{}' : undefined });
+    ok(`无令牌 ${m} ${p} → 401`, r.status === 401, 'status=' + r.status);
+  }
+  // 管理接口：管理员 200/201，普通用户 403
+  {
     const r = await fetch(BASE + '/api/experiments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'audit', payload: {} }) });
     ok('无令牌写实验 → 401', r.status === 401, 'status=' + r.status);
-  } else {
-    soft('ADMIN_TOKEN 未设置：管理接口无鉴权（部署时必须设）', false);
+
+    const reg = await fetch(BASE + '/api/auth/register', { method: 'POST' }).then((x) => x.json()).catch(() => null);
+    if (reg?.token) {
+      const r1 = await fetch(BASE + '/api/tasks', { headers: { authorization: 'Bearer ' + reg.token } });
+      ok('匿名令牌可读自己任务 → 200', r1.status === 200, 'status=' + r1.status);
+      const r2 = await fetch(BASE + '/api/experiments', { method: 'POST', headers: { authorization: 'Bearer ' + reg.token, 'Content-Type': 'application/json' }, body: '{}' });
+      ok('用户令牌写实验 → 403', r2.status === 403, 'status=' + r2.status);
+      const r3 = await fetch(BASE + '/api/tasks?all=1', { headers: { authorization: 'Bearer ' + reg.token } });
+      const items = (await r3.json().catch(() => ({})))?.items || [];
+      ok('用户令牌 ?all=1 不能越权看全站', r3.status === 200 && items.every((t) => t.owner === reg.id), `${items.length} 条`);
+    } else {
+      soft('注册接口不可用（跳过用户级断言）', false);
+    }
+  }
+  // 对象流：裸 key / 过期签名 / 伪造签名全部 401
+  {
+    const r = await fetch(BASE + '/files/videos/whatever.mp4');
+    ok('裸 /files/<key> → 401', r.status === 401, 'status=' + r.status);
+    const r2 = await fetch(BASE + '/files/videos/whatever.mp4?exp=' + Math.floor(Date.now() / 1000) + '&sig=deadbeef');
+    ok('伪造签名 → 401', r2.status === 401, 'status=' + r2.status);
+  }
+  // 响应里不得出现管理令牌
+  {
+    const r = await fetch(BASE + '/api/health');
+    const t = await r.text();
+    ok('health 不回显管理令牌', !ADMIN || !t.includes(ADMIN));
   }
 }
 

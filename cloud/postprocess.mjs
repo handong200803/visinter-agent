@@ -52,7 +52,8 @@ async function loadSource(task) {
     try { buf = await objects.get(task.output_key); } catch { buf = null; }
   }
   if (!buf) {
-    const raw = task.output_url || '';
+    /* 任务可能只存了 output_key（URL 动态签名，不落库）：这里补一次公网/签名地址 */
+    const raw = task.output_url || (task.output_key ? objects.publicUrl(task.output_key) : '');
     if (!raw) fail('BAD_REQUEST', '该任务没有成片地址');
     const url = /^https?:/i.test(raw)
       ? raw
@@ -110,7 +111,7 @@ export async function enhance(taskId, { targetFps = 60 } = {}) {
   const t = store.getTask(taskId);
   if (!t) fail('NOT_FOUND', '任务不存在: ' + taskId);
   if (t.state !== 'succeeded') fail('STATE_INVALID', `只有 succeeded 的任务能增强（当前 ${t.state}）`);
-  if (!t.output_url) fail('BAD_REQUEST', '该任务没有成片地址');
+  if (!t.output_url && !t.output_key) fail('BAD_REQUEST', '该任务没有成片地址');
   const target = Number(targetFps);
   if (!(target > 0 && target <= 120)) fail('BAD_REQUEST', '目标帧率需在 (0,120]');
 

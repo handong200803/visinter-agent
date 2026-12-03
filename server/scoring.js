@@ -17,7 +17,7 @@ const QUALITY = require('./quality.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const FFMPEG = process.env.AVP_FFMPEG || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe';
+const FFMPEG = process.env.AVP_FFMPEG || 'ffmpeg';
 const PYTHON = process.env.AVP_PYTHON || 'python';
 const DETAIL = require('./detail.js');
 const CV_SCRIPT = path.join(__dirname, '..', 'tools', 'score_cv.py');
@@ -37,7 +37,7 @@ function cvMetrics(file) {
     return j && j.flow ? j : null;
   } catch { return null; }
 }
-const FFPROBE = process.env.AVP_FFPROBE || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffprobe.exe';
+const FFPROBE = process.env.AVP_FFPROBE || 'ffprobe';
 const CACHE_ROOT = process.env.CACHE_ROOT || 'D:\\缓存';
 
 function probe(file) {

@@ -16,7 +16,7 @@
 |---|---|---|
 | Node | ≥ 22（实测 24.21） | **零第三方依赖，没有 package.json，不要 npm install** |
 | Python | 3.11（系统） | 仅用于 `tools/score_cv.py`（OpenCV 光流评分） |
-| ffmpeg / ffprobe | `C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/`（可用 `AVP_FFMPEG` 覆盖） | 后处理、抽帧、评分 |
+| ffmpeg / ffprobe | `<HOME>/AppData/Local/Microsoft/WinGet/Links/`（可用 `AVP_FFMPEG` 覆盖） | 后处理、抽帧、评分 |
 | ComfyUI | `D:\云盘\01-代码\AI视频\ComfyUI`（0.44.0，自带 `.venv` + torch 2.11.0+cu128） | **不在本包内**，需按第 3 节装 |
 | 模型权重 | 见第 3 节 | **不在本包内**（H3 42GB / Wan 17GB） |
 | GPU | RTX 5060 Laptop 8G（实测） | 24G 卡可开 fp16 全速（未验证） |

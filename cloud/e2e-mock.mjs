@@ -6,11 +6,13 @@
  *
  * 用法：node cloud/e2e-mock.mjs [--base http://127.0.0.1:8787] [--rounds 3]
  */
+import { adminToken } from './admin-token.mjs';
+
 const argv = process.argv.slice(2);
 const argOf = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BASE = (argOf('--base', 'http://127.0.0.1:8787') || '').replace(/\/+$/, '');
 const ROUNDS = Number(argOf('--rounds', 3));
-const ADMIN = String(process.env.ADMIN_TOKEN || 'mock-token');
+const ADMIN = adminToken();
 
 let pass = 0, fail = 0;
 const ok = (n, c, extra = '') => { c ? (pass += 1, console.log('  ✅', n, extra)) : (fail += 1, console.log('  ❌', n, extra)); };

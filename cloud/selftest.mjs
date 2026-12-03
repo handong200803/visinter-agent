@@ -10,13 +10,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { store, objects, openDb } from './core.mjs';
+import { adminToken } from './admin-token.mjs';
 import * as PP from './postprocess.mjs';
 
 const argv = process.argv.slice(2);
 const argOf = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };   // i>=0：第一个参数就是 --src 时也要命中
 const BASE = argOf('--base', 'http://127.0.0.1:8787');
 const SRC = argOf('--src', process.env.SELFTEST_SRC || '');
-const ADMIN = String(process.env.ADMIN_TOKEN || '').trim();
+const ADMIN = adminToken();
 
 let pass = 0, fail = 0;
 const ok = (n, c, extra = '') => { c ? (pass += 1, console.log('  ✅', n, extra)) : (fail += 1, console.log('  ❌', n, extra)); };
@@ -55,10 +56,11 @@ let taskId = null;
   }
 }
 
-/* 2. 状态机：非法转移必须被拒 */
+/* 2. 状态机：非法转移必须被拒（独立任务，不依赖 --src） */
 {
+  const t2 = store.createTask({ kind: 'video', provider: 'seedance', model: 'selftest', state: 'succeeded', prompt: 'selftest 状态机', params: {} });
   try {
-    store.updateTask(taskId, { state: 'running' });
+    store.updateTask(t2.id, { state: 'running' });
     ok('状态机拒绝非法转移（succeeded→running）', false, '居然通过了');
   } catch (e) {
     ok('状态机拒绝非法转移（succeeded→running）', e.code === 'STATE_INVALID', e.code || e.message);

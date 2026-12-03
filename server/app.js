@@ -682,7 +682,7 @@ function createApp(opts = {}) {
   route('GET', /^\/api\/h3\/preview$/, async (m, req, res) => {
     const u = new URL(req.url, 'http://x');
     const rel = String(u.searchParams.get('file') || '');
-    const dir = path.resolve(process.env.COMFY_OUTPUT_DIR || path.join(process.env.CLOUD_ROOT || 'D:\云盘', '01-代码', 'AI视频', 'ComfyUI', 'output'));
+    const dir = path.resolve(process.env.COMFY_OUTPUT_DIR || path.join(process.env.CLOUD_ROOT || 'D:/云盘', '01-代码', 'AI视频', 'ComfyUI', 'output'));
     const abs = path.resolve(dir, rel);
     if (!abs.startsWith(dir + path.sep)) throw new HttpError(400, 'H3_BAD_PATH', '只允许读 ComfyUI/output 下的文件', { file: rel });
     let st;
@@ -721,11 +721,19 @@ function createApp(opts = {}) {
   }));
 
   const server = http.createServer(async (req, res) => {
-    // CORS 全开：本地工具，预检直接 204 掉，省一次往返。
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Access-Control-Max-Age', '86400');
+    // CORS 白名单（2026-12 整改）：只回显本机回环来源与 AVP_ALLOW_ORIGIN 里显式列出的域名。
+    // 原先是 '*'，任何网页都能带着浏览器 Cookie/本地网络权限读本机 8418，属于真实攻击面。
+    const origin = String(req.headers.origin || '');
+    const allowList = String(process.env.AVP_ALLOW_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+    const isLoopback = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(origin);
+    const allowed = origin && (isLoopback || allowList.includes(origin.replace(/\/$/, ''))) ? origin : '';
+    if (allowed) {
+      res.setHeader('Access-Control-Allow-Origin', allowed);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
     const url = new URL(req.url, 'http://127.0.0.1');

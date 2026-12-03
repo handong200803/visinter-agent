@@ -26,7 +26,7 @@ import math
 import cv2
 import numpy as np
 
-FFMPEG = os.environ.get("AVP_FFMPEG", "C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe")
+FFMPEG = os.environ.get("AVP_FFMPEG", "ffmpeg")
 
 # Windows 上 Python 的 tempfile 对中文临时目录（D:\缓存\临时）会判定"不可用"，
 # 这里显式指定一个 ASCII 临时目录，避免 FileNotFoundError。

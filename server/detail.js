@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const FFMPEG = process.env.AVP_FFMPEG || 'C:/Users/mechrevo/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe';
+const FFMPEG = process.env.AVP_FFMPEG || 'ffmpeg';
 const CACHE = new Map();      // file|mtime -> { at, result }
 const CACHE_MS = 60_000;
 const W = 160;
